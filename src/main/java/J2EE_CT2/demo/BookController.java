@@ -1,62 +1,69 @@
 package J2EE_CT2.demo;
 
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.http.ResponseEntity;
+import org.springframework.stereotype.Controller;
+import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
-import java.util.List;
-import java.util.Optional;
-
-@RestController
-@RequestMapping("/books")
+@Controller
 public class BookController {
 
     @Autowired
     private BookService bookService;
 
-    @GetMapping
-    public List<Book> getAllBooks() {
-        return bookService.getAllBooks();
+    @GetMapping("/")
+    public String listBooks(Model model) {
+        model.addAttribute("books", bookService.getAllBooks());
+        model.addAttribute("book", new Book());
+        return "books";
     }
 
-    @GetMapping("/{maSach}")
-    public ResponseEntity<Book> getBookByMaSach(@PathVariable String maSach) {
-        Optional<Book> book = bookService.getBookByMaSach(maSach);
-        if (book.isPresent()) {
-            return ResponseEntity.ok(book.get());
-        } else {
-            return ResponseEntity.notFound().build();
-        }
-    }
-
-    @PostMapping
-    public ResponseEntity<Book> addBook(@RequestBody Book book) {
+    @PostMapping("/")
+    public String addBook(@ModelAttribute Book book, RedirectAttributes redirectAttributes) {
         try {
-            Book savedBook = bookService.addBook(book);
-            return ResponseEntity.ok(savedBook);
+            bookService.addBook(book);
+            redirectAttributes.addFlashAttribute("successMessage", "Thêm sách thành công!");
         } catch (IllegalArgumentException e) {
-            return ResponseEntity.badRequest().build();
+            redirectAttributes.addFlashAttribute("errorMessage", "Mã sách đã tồn tại!");
         }
+        return "redirect:/";
     }
 
-    @PutMapping("/{maSach}")
-    public ResponseEntity<Book> updateBook(@PathVariable String maSach, @RequestBody Book bookDetails) {
-        Book updatedBook = bookService.updateBook(maSach, bookDetails);
-        if (updatedBook != null) {
-            return ResponseEntity.ok(updatedBook);
+    @GetMapping("/{maSach}/edit")
+    public String editBookForm(@PathVariable String maSach, Model model, RedirectAttributes redirectAttributes) {
+        var book = bookService.getBookByMaSach(maSach);
+        if (book.isPresent()) {
+            model.addAttribute("book", book.get());
+            model.addAttribute("books", bookService.getAllBooks());
+            model.addAttribute("editing", true);
+            return "books";
         } else {
-            return ResponseEntity.notFound().build();
+            redirectAttributes.addFlashAttribute("errorMessage", "Không tìm thấy sách!");
+            return "redirect:/";
         }
     }
 
-    @DeleteMapping("/{maSach}")
-    public ResponseEntity<Void> deleteBook(@PathVariable String maSach) {
-        Optional<Book> book = bookService.getBookByMaSach(maSach);
+    @PostMapping("/{maSach}")
+    public String updateBook(@PathVariable String maSach, @ModelAttribute Book book, RedirectAttributes redirectAttributes) {
+        Book updatedBook = bookService.updateBook(maSach, book);
+        if (updatedBook != null) {
+            redirectAttributes.addFlashAttribute("successMessage", "Cập nhật sách thành công!");
+        } else {
+            redirectAttributes.addFlashAttribute("errorMessage", "Không thể cập nhật sách!");
+        }
+        return "redirect:/";
+    }
+
+    @PostMapping("/{maSach}/delete")
+    public String deleteBook(@PathVariable String maSach, RedirectAttributes redirectAttributes) {
+        var book = bookService.getBookByMaSach(maSach);
         if (book.isPresent()) {
             bookService.deleteBook(maSach);
-            return ResponseEntity.noContent().build();
+            redirectAttributes.addFlashAttribute("successMessage", "Xóa sách thành công!");
         } else {
-            return ResponseEntity.notFound().build();
+            redirectAttributes.addFlashAttribute("errorMessage", "Không tìm thấy sách!");
         }
+        return "redirect:/";
     }
 }
